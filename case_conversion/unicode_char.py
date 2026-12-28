@@ -5,9 +5,7 @@ import unicodedata
 
 def is_separator_char(a_char: str) -> bool:
     """Non-alphanumeric unicode character check."""
-    return not (
-        is_upper_char(a_char) or is_lower_char(a_char) or is_decimal_char(a_char)
-    )
+    return len(a_char) != 1 or not a_char.isalnum()
 
 
 def is_decimal_char(a_char: str) -> bool:
