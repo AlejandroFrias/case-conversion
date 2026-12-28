@@ -1,11 +1,12 @@
+import unicodedata
 from dataclasses import dataclass
 
-from case_conversion.unicode_char import is_separator_char, is_upper_char
 from case_conversion.acronym import (
     advanced_acronym_detection,
     normalize_acronyms,
     simple_acronym_detection,
 )
+from case_conversion.unicode_char import is_separator_char, is_upper_char
 
 
 @dataclass
@@ -37,7 +38,7 @@ def segment_string(string: str) -> list[str | None]:
     # Index of first character in a sequence
     seq_i = 0
     # Previous character.
-    prev_i = string[0:1]
+    prev_separator = is_separator_char(string[0:1])
 
     # Treat an all-caps string as lower-case, to prevent its
     # letters to be counted as boundaries
@@ -50,24 +51,20 @@ def segment_string(string: str) -> list[str | None]:
     # where the string should divided.
     while curr_i <= len(string):
         char = string[curr_i : curr_i + 1]
-        split = False
+        is_separator = prev_separator
         if curr_i < len(string):
-            # Detect upper-case letter as boundary.
-            if is_upper_char(char):
-                split = True
-            # Detect transition from separator to not separator.
-            elif not is_separator_char(char) and is_separator_char(prev_i):
-                split = True
-            # Detect transition not separator to separator.
-            elif is_separator_char(char) and not is_separator_char(prev_i):
-                split = True
+            # Combining marks stay with their base character, including
+            # consecutive marks. A mark by itself does not start a word.
+            if not unicodedata.category(char).startswith("M"):
+                is_separator = is_separator_char(char)
+            split = is_upper_char(char) or is_separator != prev_separator
         else:
             # The loop goes one extra iteration so that it can
             # handle the remaining text after the last boundary.
             split = True
 
         if split:
-            if not is_separator_char(prev_i):
+            if not prev_separator:
                 words.append(string[seq_i:curr_i])
             else:
                 # string contains at least one separator.
@@ -83,8 +80,8 @@ def segment_string(string: str) -> list[str | None]:
                 # as a single sequence ("AAABBB").
             seq_i = curr_i
 
+        prev_separator = is_separator
         curr_i += 1
-        prev_i = char
 
     if was_upper:
         words = [word.upper() if word else None for word in words]
